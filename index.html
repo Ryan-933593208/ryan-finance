@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RYAN FINANCE</title>
+  <meta name="theme-color" content="#050811">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- LAYAR KUNCI PIN -->
+  <div id="pin-lock-screen" class="pin-lock-screen tersembunyi" aria-label="Kunci PIN Aplikasi">
+    <div class="pin-lock-box">
+      <span class="hadiah-badge">Keamanan Aplikasi</span>
+      <h3>Masukkan PIN RYAN FINANCE</h3>
+      <p class="subtext">Masukkan PIN 4–6 digit untuk membuka data keuangan Anda.</p>
+
+      <input type="password" inputmode="numeric" maxlength="6" id="pin-masuk-input" placeholder="••••">
+      <p id="pin-masuk-error" class="pin-error tersembunyi">PIN salah. Silakan coba lagi.</p>
+
+      <button type="button" id="btn-buka-pin" class="btn-utama-penuh">
+        BUKA APLIKASI
+      </button>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="top-header">
+      <h2>RYAN FINANCE</h2>
+      <p>Personal Financial Management</p>
+    </header>
+
+    <main class="page-container">
+      <!-- 1. HALAMAN CATATAN -->
+      <section id="page-catatan" class="page" aria-label="Catatan">
+        <div class="panel-card">
+          <h3 id="form-catatan-judul">Catatan Keuangan &amp; Memo</h3>
+          <p class="subtext">Simpan, edit, atau hapus catatan pengingat dan rencana keuangan.</p>
+
+          <input type="text" id="judul-catatan" placeholder="Judul catatan (misal: Bayar kos, Cicilan)">
+          <textarea id="isi-catatan" rows="3" placeholder="Tulis isi catatan di sini..."></textarea>
+          <button type="button" id="btn-simpan-catatan" class="btn-utama-penuh">
+            SIMPAN CATATAN
+          </button>
+          <button type="button" id="btn-batal-edit-catatan" class="tersembunyi">
+            BATAL EDIT CATATAN
+          </button>
+        </div>
+
+        <div class="panel-card">
+          <h3>Riwayat Catatan</h3>
+          <div id="daftar-catatan" class="insight-list"></div>
+        </div>
+      </section>
+
+      <!-- 2. HALAMAN AKTIVITAS -->
+      <section id="page-aktivitas" class="page" aria-label="Aktivitas">
+        <div class="panel-card">
+          <div class="header-riwayat">
+            <h3>Aktivitas &amp; Periode</h3>
+          </div>
+
+          <div class="periode-mode-group">
+            <button type="button" class="btn-periode aktif" data-periode="semua">Semua</button>
+            <button type="button" class="btn-periode" data-periode="tanggal">Tanggal</button>
+            <button type="button" class="btn-periode" data-periode="bulan">Bulan</button>
+            <button type="button" class="btn-periode" data-periode="tahun">Tahun</button>
+          </div>
+
+          <div id="wadah-input-tanggal" class="periode-picker tersembunyi">
+            <input type="date" id="filter-tanggal">
+          </div>
+
+          <div id="wadah-input-bulan" class="periode-picker tersembunyi">
+            <input type="month" id="filter-bulan">
+          </div>
+
+          <div id="wadah-input-tahun" class="periode-picker tersembunyi">
+            <select id="filter-tahun"></select>
+          </div>
+
+          <div class="rincian-kategori-grid">
+            <div class="rincian-box">
+              <h4>Rincian Pemasukan</h4>
+              <div id="rincian-kategori-masuk" class="kategori-list"></div>
+            </div>
+            <div class="rincian-box">
+              <h4>Rincian Pengeluaran</h4>
+              <div id="rincian-kategori-keluar" class="kategori-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h3>Riwayat Transaksi</h3>
+          <input type="text" id="cari-transaksi" placeholder="Cari keterangan atau kategori...">
+
+          <div class="filter-group">
+            <button type="button" class="btn-filter aktif" data-filter="semua">Semua</button>
+            <button type="button" class="btn-filter" data-filter="masuk">Pemasukan</button>
+            <button type="button" class="btn-filter" data-filter="keluar">Pengeluaran</button>
+          </div>
+
+          <div id="riwayat"></div>
+        </div>
+      </section>
+
+      <!-- 3. HALAMAN BERANDA (UTAMA) -->
+      <section id="page-beranda" class="page aktif" aria-label="Beranda">
+        <div class="card">
+          <div class="saldo-header-bar">
+            <span>Total Saldo</span>
+            <button type="button" id="btn-toggle-saldo" class="btn-toggle-saldo" aria-label="Sembunyikan atau tampilkan saldo">
+              Sembunyikan
+            </button>
+          </div>
+          <h1 id="saldo">Rp0</h1>
+          <div class="ringkasan">
+            <div>
+              <small>Pemasukan</small>
+              <p id="masuk">Rp0</p>
+            </div>
+            <div>
+              <small>Pengeluaran</small>
+              <p id="keluar">Rp0</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-box">
+          <h3 id="form-judul">Tambah Transaksi</h3>
+          <input type="text" id="keterangan" placeholder="Keterangan (misal: Gaji bulanan, Makan siang)">
+          <select id="jenis">
+            <option value="masuk">Pemasukan</option>
+            <option value="keluar">Pengeluaran</option>
+          </select>
+          <select id="kategori"></select>
+          <input type="text" inputmode="numeric" id="nominal" placeholder="Nominal (misal: 1.500.000)">
+          <input type="datetime-local" id="tanggal">
+          <button type="button" id="btn-simpan">SIMPAN TRANSAKSI</button>
+          <button type="button" id="btn-batal-edit" class="tersembunyi">BATAL EDIT</button>
+        </div>
+      </section>
+
+      <!-- 4. HALAMAN KALKULATOR -->
+      <section id="page-kalkulator" class="page page-kalkulator-full" aria-label="Kalkulator">
+        <div class="panel-card calc-full-card">
+          <div class="calc-top-bar">
+            <div>
+              <h3>Kalkulator Cepat</h3>
+              <p class="subtext calc-sub">Hitung cepat &amp; pantau sisa saldo.</p>
+            </div>
+            <div class="calc-toggle-group">
+              <button type="button" id="btn-mode-keypad" class="btn-calc-mode aktif">Keypad</button>
+              <button type="button" id="btn-mode-riwayat" class="btn-calc-mode">Riwayat</button>
+            </div>
+          </div>
+
+          <div id="calc-panel-keypad" class="calc-panel-aktif">
+            <div class="calc-display-box">
+              <div id="calc-ekspresi" class="calc-expr">0</div>
+              <div id="calc-layar" class="calc-result">0</div>
+            </div>
+
+            <div class="calc-simulasi">
+              <span>Simulasi sisa saldo jika dipakai pengeluaran:</span>
+              <strong id="calc-sisa-saldo">Rp0</strong>
+            </div>
+
+            <div class="calc-grid">
+              <button type="button" class="calc-btn calc-op" data-calc="C">C</button>
+              <button type="button" class="calc-btn calc-op" data-calc="⌫">⌫</button>
+              <button type="button" class="calc-btn calc-op" data-calc="/">÷</button>
+              <button type="button" class="calc-btn calc-op" data-calc="*">×</button>
+
+              <button type="button" class="calc-btn" data-calc="7">7</button>
+              <button type="button" class="calc-btn" data-calc="8">8</button>
+              <button type="button" class="calc-btn" data-calc="9">9</button>
+              <button type="button" class="calc-btn calc-op" data-calc="-">−</button>
+
+              <button type="button" class="calc-btn" data-calc="4">4</button>
+              <button type="button" class="calc-btn" data-calc="5">5</button>
+              <button type="button" class="calc-btn" data-calc="6">6</button>
+              <button type="button" class="calc-btn calc-op" data-calc="+">+</button>
+
+              <button type="button" class="calc-btn" data-calc="1">1</button>
+              <button type="button" class="calc-btn" data-calc="2">2</button>
+              <button type="button" class="calc-btn" data-calc="3">3</button>
+              <button type="button" class="calc-btn calc-equal" data-calc="=">=</button>
+
+              <button type="button" class="calc-btn calc-zero" data-calc="0">0</button>
+              <button type="button" class="calc-btn" data-calc=".">.</button>
+            </div>
+
+            <button type="button" id="btn-pakai-hasil-calc" class="btn-utama-penuh">
+              Kirim Nominal ke Form Beranda
+            </button>
+          </div>
+
+          <div id="calc-panel-riwayat" class="calc-panel-riwayat tersembunyi">
+            <div class="calc-riwayat-head">
+              <h4>Riwayat Perhitungan</h4>
+              <button type="button" id="btn-hapus-riwayat-calc" class="btn-kecil btn-bahaya">
+                Hapus Riwayat
+              </button>
+            </div>
+            <div id="daftar-riwayat-calc" class="calc-riwayat-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. HALAMAN SAYA (PROFIL, BERI HADIAH, PENGATURAN & HAPUS SEMUA DATA) -->
+      <section id="page-saya" class="page" aria-label="Saya">
+        <div class="panel-card">
+          <h3>Profil Pengguna</h3>
+          <p class="subtext">Disimpan otomatis di browser perangkat ini.</p>
+
+          <label class="label-input" for="profil-nama">Nama Panggilan</label>
+          <input type="text" id="profil-nama" placeholder="Contoh: Ryan">
+
+          <label class="label-input" for="profil-catatan">Target / Catatan Keuangan</label>
+          <input type="text" id="profil-catatan" placeholder="Contoh: Dana darurat 6 bulan">
+
+          <button type="button" id="btn-simpan-profil" class="btn-utama-penuh">
+            Simpan Profil
+          </button>
+        </div>
+
+        <div class="panel-card hadiah-card">
+          <span class="hadiah-badge">Dukungan Pembuat</span>
+          <h3>Beri Hadiah untuk Pembuat</h3>
+          <p class="hadiah-pembuat">Dibuat oleh <strong>Ryan Permana</strong></p>
+
+          <div class="rekening-box">
+            <div>
+              <small>Bank BNI</small>
+              <strong id="no-rekening-bni">1903852908</strong>
+            </div>
+            <button type="button" id="btn-salin-rekening" class="btn-salin-rek">
+              Salin Rekening
+            </button>
+          </div>
+
+          <div class="hadiah-alasan">
+            <p>
+              Aplikasi <strong>RYAN FINANCE</strong> dibuat mandiri oleh <strong>Ryan Permana</strong> agar bisa <strong>gratis dipakai</strong> siapa saja untuk mencatat keuangan sehari-hari tanpa biaya berlangganan.
+            </p>
+            <p>
+              Seluruh data keuangan Anda <strong>aman 100%</strong> karena tersimpan langsung di perangkat Anda sendiri tanpa dikirim ke server pihak ketiga, dan aplikasi ini akan <strong>terus berkembang</strong> dengan fitur-fitur baru yang makin bermanfaat. Jika aplikasi ini membantu keuangan Anda, hadiah kecil Anda menjadi semangat besar untuk terus merawat dan mengembangkannya.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h3>Pengaturan</h3>
+          <p class="subtext">Atur privasi tampilan, kunci PIN, serta cadangan data aplikasi.</p>
+
+          <div class="pengaturan-row">
+            <div>
+              <strong>Sembunyikan Nominal Otomatis</strong>
+              <small>Otomatis menyamarkan saldo, pemasukan &amp; pengeluaran saat dibuka.</small>
+            </div>
+            <input type="checkbox" id="pengaturan-auto-sembunyi" class="toggle-switch">
+          </div>
+
+          <div class="pengaturan-blok">
+            <label class="label-input" for="pengaturan-pin-input">Kunci PIN (4–6 Digit)</label>
+            <input type="password" inputmode="numeric" maxlength="6" id="pengaturan-pin-input" placeholder="Kosongkan atau isi 4-6 angka">
+            <div class="pengaturan-aksi-bar">
+              <button type="button" id="btn-simpan-pin" class="btn-sekunder">Simpan PIN</button>
+              <button type="button" id="btn-hapus-pin" class="btn-bahaya">Nonaktifkan PIN</button>
+            </div>
+            <p id="status-pin-info" class="subtext status-pin-teks">Status PIN: Nonaktif</p>
+          </div>
+
+          <div class="pengaturan-blok">
+            <label class="label-input">Cadangan &amp; Pulihkan Data (JSON)</label>
+            <div class="pengaturan-aksi-bar">
+              <button type="button" id="btn-ekspor-json" class="btn-sekunder">Ekspor Data</button>
+              <label for="input-impor-json" class="btn-impor-label">Impor Data</label>
+              <input type="file" id="input-impor-json" accept=".json,application/json" class="tersembunyi">
+            </div>
+          </div>
+        </div>
+
+        <div class="panel-card zona-hapus-semua">
+          <h3>Hapus Semua Data</h3>
+          <p class="subtext">
+            Menghapus seluruh transaksi, catatan, riwayat kalkulator, dan profil di perangkat ini secara permanen.
+          </p>
+          <button type="button" id="btn-hapus-semua-data" class="btn-bahaya btn-hapus-semua-aksi">
+            Hapus Semua Data
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM NAVIGATION BAR (5 MENU) -->
+    <nav class="bottom-nav" aria-label="Navigasi Utama">
+      <button type="button" class="nav-item" data-page="catatan">
+        <span class="nav-icon">✎</span>
+        <span>Catatan</span>
+      </button>
+
+      <button type="button" class="nav-item" data-page="aktivitas">
+        <span class="nav-icon">☰</span>
+        <span>Aktivitas</span>
+      </button>
+
+      <button type="button" class="nav-item aktif" data-page="beranda">
+        <span class="nav-icon">⌂</span>
+        <span>Beranda</span>
+      </button>
+
+      <button type="button" class="nav-item" data-page="kalkulator">
+        <span class="nav-icon">⊞</span>
+        <span>Kalkulator</span>
+      </button>
+
+      <button type="button" class="nav-item" data-page="saya">
+        <span class="nav-icon">◉</span>
+        <span>Saya</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
