@@ -1,332 +1,971 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="dark" data-font-scale="normal" data-motion="normal">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="description" content="RYAN FINANCE - Aplikasi manajemen keuangan pribadi modern berbasis PWA." />
   <title>RYAN FINANCE</title>
-  <meta name="theme-color" content="#050811">
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" href="icon-192.png">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <!-- LAYAR KUNCI PIN -->
-  <div id="pin-lock-screen" class="pin-lock-screen tersembunyi" aria-label="Kunci PIN Aplikasi">
-    <div class="pin-lock-box">
-      <span class="hadiah-badge">Keamanan Aplikasi</span>
-      <h3>Masukkan PIN RYAN FINANCE</h3>
-      <p class="subtext">Masukkan PIN 4–6 digit untuk membuka data keuangan Anda.</p>
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
-      <input type="password" inputmode="numeric" maxlength="6" id="pin-masuk-input" placeholder="••••">
-      <p id="pin-masuk-error" class="pin-error tersembunyi">PIN salah. Silakan coba lagi.</p>
+  <!-- Banner Notifikasi Pembaruan Service Worker -->
+  <div id="sw-update-banner" class="sw-update-banner tersembunyi" role="status">
+    <span>Versi baru RYAN FINANCE tersedia.</span>
+    <button id="btn-reload-sw" type="button" class="btn-chip-aksi">Muat Ulang</button>
+  </div>
 
-      <button type="button" id="btn-buka-pin" class="btn-utama-penuh">
-        BUKA APLIKASI
-      </button>
+  <!-- Peringatan Penyimpanan Hampir Penuh -->
+  <div id="storage-warning-banner" class="storage-warning-banner tersembunyi" role="alert">
+    <span id="storage-warning-text">Penyimpanan lokal perangkat hampir penuh.</span>
+    <button id="btn-storage-backup" type="button" class="btn-chip-aksi">Cadangkan</button>
+  </div>
+
+  <!-- Layar Kunci PIN -->
+  <div id="pin-lock-screen" class="pin-lock-screen tersembunyi" aria-modal="true" role="dialog">
+    <div class="pin-lock-card glass-card ripple-target">
+      <div class="pin-lock-badge">KEAMANAN AKTIF</div>
+      <h2>RYAN FINANCE Terkunci</h2>
+      <p id="pin-lock-subtitle">Masukkan PIN keamanan untuk membuka aplikasi.</p>
+      <div class="form-grup">
+        <input
+          id="pin-masuk-input"
+          type="password"
+          inputmode="numeric"
+          maxlength="6"
+          placeholder="Masukkan PIN (4–6 angka)"
+          autocomplete="off"
+        />
+        <button id="btn-buka-pin" type="button" class="btn-utama spring-btn ripple-target">
+          Buka Aplikasi
+        </button>
+      </div>
+      <p id="pin-masuk-error" class="pin-error-text tersembunyi"></p>
     </div>
   </div>
 
-  <div class="app-shell">
-    <header class="top-header">
-      <h2>RYAN FINANCE</h2>
-      <p>Personal Financial Management</p>
+  <!-- Wadah Utama Aplikasi -->
+  <div id="app-container" class="app-container">
+    <!-- Header -->
+    <header id="app-header" class="header glass-header">
+      <div class="header-identitas">
+        <h1>RYAN FINANCE</h1>
+        <p class="subtitle">Smart Money Tracker</p>
+      </div>
+      <div class="header-aksi">
+        <span id="cloud-sync-status" class="badge-netral" title="Status sinkronisasi cloud">Offline</span>
+        <button
+          id="btn-header-gear"
+          type="button"
+          class="btn-header-gear spring-btn ripple-target"
+          aria-label="Buka pengaturan aplikasi"
+          title="Pengaturan"
+        >
+          <span aria-hidden="true">⚙️</span>
+        </button>
+      </div>
     </header>
 
-    <main class="page-container">
-      <!-- 1. HALAMAN CATATAN -->
-      <section id="page-catatan" class="page" aria-label="Catatan">
-        <div class="panel-card">
-          <h3 id="form-catatan-judul">Catatan Keuangan &amp; Memo</h3>
-          <p class="subtext">Simpan, edit, atau hapus catatan pengingat dan rencana keuangan.</p>
+    <!-- Panel Pratinjau Suara -->
+    <section id="voice-preview-panel" class="kartu voice-panel glass-card tersembunyi" aria-label="Pratinjau Suara">
+      <div class="voice-panel-top">
+        <span class="badge-aksen">PRATINJAU SUARA</span>
+        <button id="btn-tutup-voice-panel" type="button" class="btn-kecil ripple-target">Tutup</button>
+      </div>
+      <h3 id="voice-status-pesan" class="voice-status">Mendengarkan suara...</h3>
+      <p id="voice-transkrip-teks" class="voice-transkrip">Menunggu ucapan...</p>
+      <p id="voice-feedback-pesan" class="voice-feedback tersembunyi"></p>
 
-          <input type="text" id="judul-catatan" placeholder="Judul catatan (misal: Bayar kos, Cicilan)">
-          <textarea id="isi-catatan" rows="3" placeholder="Tulis isi catatan di sini..."></textarea>
-          <button type="button" id="btn-simpan-catatan" class="btn-utama-penuh">
-            SIMPAN CATATAN
-          </button>
-          <button type="button" id="btn-batal-edit-catatan" class="tersembunyi">
-            BATAL EDIT CATATAN
-          </button>
-        </div>
+      <div class="voice-koreksi-row">
+        <button type="button" id="btn-kali-seribu" class="btn-koreksi btn-koreksi-aksi spring-btn ripple-target">× 1.000</button>
+        <button type="button" id="btn-bagi-seribu" class="btn-koreksi btn-koreksi-aksi spring-btn ripple-target">÷ 1.000</button>
+        <button type="button" id="btn-tukar-jenis" class="btn-koreksi btn-koreksi-aksi spring-btn ripple-target">Tukar Masuk/Keluar</button>
+        <button type="button" id="btn-edit-angka-suara" class="btn-koreksi btn-koreksi-aksi spring-btn ripple-target">Edit Angka</button>
+        <button type="button" id="btn-fokus-nominal" class="btn-koreksi btn-koreksi-aksi spring-btn ripple-target">Fokus Nominal</button>
+      </div>
 
-        <div class="panel-card">
-          <h3>Riwayat Catatan</h3>
-          <div id="daftar-catatan" class="insight-list"></div>
-        </div>
-      </section>
+      <div id="voice-saran-row" class="voice-saran-row"></div>
 
-      <!-- 2. HALAMAN AKTIVITAS -->
-      <section id="page-aktivitas" class="page" aria-label="Aktivitas">
-        <div class="panel-card">
-          <div class="header-riwayat">
-            <h3>Aktivitas &amp; Periode</h3>
-          </div>
+      <details class="voice-guide">
+        <summary>Panduan Singkat Perintah Suara</summary>
+        <ul class="voice-guide-list">
+          <li>Pengeluaran: <em>"20.000 mie gelas"</em> atau <em>"makan 42.000"</em></li>
+          <li>Pemasukan: <em>"gaji masuk 3 juta"</em> atau <em>"terima bonus 250 ribu"</em></li>
+          <li>Hutang / Piutang: <em>"hutang 100 ribu ke Budi"</em> atau <em>"piutang 50 ribu Rina"</em></li>
+        </ul>
+      </details>
+    </section>
 
-          <div class="periode-mode-group">
-            <button type="button" class="btn-periode aktif" data-periode="semua">Semua</button>
-            <button type="button" class="btn-periode" data-periode="tanggal">Tanggal</button>
-            <button type="button" class="btn-periode" data-periode="bulan">Bulan</button>
-            <button type="button" class="btn-periode" data-periode="tahun">Tahun</button>
-          </div>
-
-          <div id="wadah-input-tanggal" class="periode-picker tersembunyi">
-            <input type="date" id="filter-tanggal">
-          </div>
-
-          <div id="wadah-input-bulan" class="periode-picker tersembunyi">
-            <input type="month" id="filter-bulan">
-          </div>
-
-          <div id="wadah-input-tahun" class="periode-picker tersembunyi">
-            <select id="filter-tahun"></select>
-          </div>
-
-          <div class="rincian-kategori-grid">
-            <div class="rincian-box">
-              <h4>Rincian Pemasukan</h4>
-              <div id="rincian-kategori-masuk" class="kategori-list"></div>
-            </div>
-            <div class="rincian-box">
-              <h4>Rincian Pengeluaran</h4>
-              <div id="rincian-kategori-keluar" class="kategori-list"></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel-card">
-          <h3>Riwayat Transaksi</h3>
-          <input type="text" id="cari-transaksi" placeholder="Cari keterangan atau kategori...">
-
-          <div class="filter-group">
-            <button type="button" class="btn-filter aktif" data-filter="semua">Semua</button>
-            <button type="button" class="btn-filter" data-filter="masuk">Pemasukan</button>
-            <button type="button" class="btn-filter" data-filter="keluar">Pengeluaran</button>
-          </div>
-
-          <div id="riwayat"></div>
-        </div>
-      </section>
-
-      <!-- 3. HALAMAN BERANDA (UTAMA) -->
-      <section id="page-beranda" class="page aktif" aria-label="Beranda">
-        <div class="card">
-          <div class="saldo-header-bar">
-            <span>Total Saldo</span>
-            <button type="button" id="btn-toggle-saldo" class="btn-toggle-saldo" aria-label="Sembunyikan atau tampilkan saldo">
-              Sembunyikan
+    <main id="main-content" class="main-content">
+      <!-- ==================== HALAMAN BERANDA ==================== -->
+      <section id="page-beranda" class="page halaman-aktif" aria-label="Beranda">
+        <!-- Kartu Saldo Utama dengan Ikon Mata -->
+        <div class="kartu kartu-saldo glass-card">
+          <div class="saldo-header">
+            <span class="label">Total Saldo</span>
+            <button
+              id="btn-toggle-saldo"
+              type="button"
+              class="btn-ikon-mata spring-btn ripple-target"
+              aria-label="Sembunyikan atau tampilkan saldo"
+              title="Tampilkan / Sembunyikan Saldo"
+            >
+              <svg id="ikon-mata-buka" class="icon-mata tersembunyi" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg id="ikon-mata-tutup" class="icon-mata" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
             </button>
           </div>
-          <h1 id="saldo">Rp0</h1>
+          <div id="saldo" class="saldo-angka">Rp0</div>
+
           <div class="ringkasan">
-            <div>
-              <small>Pemasukan</small>
-              <p id="masuk">Rp0</p>
+            <div class="box box-masuk">
+              <span class="label">Total Pemasukan</span>
+              <strong id="total-pemasukan" class="nilai-masuk">Rp0</strong>
             </div>
-            <div>
-              <small>Pengeluaran</small>
-              <p id="keluar">Rp0</p>
+            <div class="box box-keluar">
+              <span class="label">Total Pengeluaran</span>
+              <strong id="total-pengeluaran" class="nilai-keluar">Rp0</strong>
+            </div>
+          </div>
+
+          <div class="cashflow-bar">
+            <span>Selisih Bersih (Cashflow)</span>
+            <strong id="beranda-selisih-kas">Rp0</strong>
+          </div>
+        </div>
+
+        <!-- Ringkasan Hari Ini & 7 Hari Terakhir -->
+        <div class="grid-dua-ringkasan">
+          <div class="kartu kartu-mini glass-card">
+            <div class="kartu-mini-head">
+              <span class="label">Ringkasan Hari Ini</span>
+              <span id="label-tanggal-hari-ini" class="badge-netral">Hari Ini</span>
+            </div>
+            <div class="mini-row">
+              <span>Masuk</span>
+              <strong id="hari-ini-masuk" class="nilai-masuk">Rp0</strong>
+            </div>
+            <div class="mini-row">
+              <span>Keluar</span>
+              <strong id="hari-ini-keluar" class="nilai-keluar">Rp0</strong>
+            </div>
+          </div>
+
+          <div class="kartu kartu-mini glass-card">
+            <div class="kartu-mini-head">
+              <span class="label">Ringkasan Minggu Ini</span>
+              <span class="badge-netral">7 Hari</span>
+            </div>
+            <div class="mini-row">
+              <span>Masuk</span>
+              <strong id="minggu-ini-masuk" class="nilai-masuk">Rp0</strong>
+            </div>
+            <div class="mini-row">
+              <span>Keluar</span>
+              <strong id="minggu-ini-keluar" class="nilai-keluar">Rp0</strong>
             </div>
           </div>
         </div>
 
-        <div class="form-box">
-          <h3 id="form-judul">Tambah Transaksi</h3>
-          <input type="text" id="keterangan" placeholder="Keterangan (misal: Gaji bulanan, Makan siang)">
-          <select id="jenis">
-            <option value="masuk">Pemasukan</option>
-            <option value="keluar">Pengeluaran</option>
-          </select>
-          <select id="kategori"></select>
-          <input type="text" inputmode="numeric" id="nominal" placeholder="Nominal (misal: 1.500.000)">
-          <input type="datetime-local" id="tanggal">
-          <button type="button" id="btn-simpan">SIMPAN TRANSAKSI</button>
-          <button type="button" id="btn-batal-edit" class="tersembunyi">BATAL EDIT</button>
-        </div>
-      </section>
-
-      <!-- 4. HALAMAN KALKULATOR -->
-      <section id="page-kalkulator" class="page page-kalkulator-full" aria-label="Kalkulator">
-        <div class="panel-card calc-full-card">
-          <div class="calc-top-bar">
-            <div>
-              <h3>Kalkulator Cepat</h3>
-              <p class="subtext calc-sub">Hitung cepat &amp; pantau sisa saldo.</p>
-            </div>
-            <div class="calc-toggle-group">
-              <button type="button" id="btn-mode-keypad" class="btn-calc-mode aktif">Keypad</button>
-              <button type="button" id="btn-mode-riwayat" class="btn-calc-mode">Riwayat</button>
-            </div>
+        <!-- Form Input Transaksi Utama -->
+        <div id="form-transaksi-card" class="kartu glass-card">
+          <div class="section-head">
+            <h2 id="judul-form-transaksi">Catat Transaksi</h2>
           </div>
 
-          <div id="calc-panel-keypad" class="calc-panel-aktif">
-            <div class="calc-display-box">
-              <div id="calc-ekspresi" class="calc-expr">0</div>
-              <div id="calc-layar" class="calc-result">0</div>
+          <form id="form-transaksi" novalidate>
+            <div class="form-grup">
+              <label for="input-jenis">Jenis Transaksi</label>
+              <select id="input-jenis">
+                <option value="pengeluaran">Pengeluaran</option>
+                <option value="pemasukan">Pemasukan</option>
+              </select>
             </div>
 
-            <div class="calc-simulasi">
-              <span>Simulasi sisa saldo jika dipakai pengeluaran:</span>
-              <strong id="calc-sisa-saldo">Rp0</strong>
+            <div class="form-grup">
+              <label for="input-nominal">Nominal (Rp)</label>
+              <input id="input-nominal" type="number" inputmode="numeric" min="1" placeholder="Contoh: 25000" required />
+              <div id="preview-nominal-titik" class="preview-nominal-titik">Pratinjau: Rp0</div>
+              <p id="error-nominal-transaksi" class="field-error tersembunyi"></p>
+
+              <div class="preset-nominal-row" aria-label="Pilihan nominal cepat">
+                <button type="button" class="btn-preset spring-btn ripple-target" data-tambah-nominal="10000">+10rb</button>
+                <button type="button" class="btn-preset spring-btn ripple-target" data-tambah-nominal="20000">+20rb</button>
+                <button type="button" class="btn-preset spring-btn ripple-target" data-tambah-nominal="50000">+50rb</button>
+                <button type="button" class="btn-preset spring-btn ripple-target" data-tambah-nominal="100000">+100rb</button>
+              </div>
             </div>
 
-            <div class="calc-grid">
-              <button type="button" class="calc-btn calc-op" data-calc="C">C</button>
-              <button type="button" class="calc-btn calc-op" data-calc="⌫">⌫</button>
-              <button type="button" class="calc-btn calc-op" data-calc="/">÷</button>
-              <button type="button" class="calc-btn calc-op" data-calc="*">×</button>
-
-              <button type="button" class="calc-btn" data-calc="7">7</button>
-              <button type="button" class="calc-btn" data-calc="8">8</button>
-              <button type="button" class="calc-btn" data-calc="9">9</button>
-              <button type="button" class="calc-btn calc-op" data-calc="-">−</button>
-
-              <button type="button" class="calc-btn" data-calc="4">4</button>
-              <button type="button" class="calc-btn" data-calc="5">5</button>
-              <button type="button" class="calc-btn" data-calc="6">6</button>
-              <button type="button" class="calc-btn calc-op" data-calc="+">+</button>
-
-              <button type="button" class="calc-btn" data-calc="1">1</button>
-              <button type="button" class="calc-btn" data-calc="2">2</button>
-              <button type="button" class="calc-btn" data-calc="3">3</button>
-              <button type="button" class="calc-btn calc-equal" data-calc="=">=</button>
-
-              <button type="button" class="calc-btn calc-zero" data-calc="0">0</button>
-              <button type="button" class="calc-btn" data-calc=".">.</button>
+            <div class="form-grup">
+              <label for="input-kategori">Kategori</label>
+              <select id="input-kategori"></select>
             </div>
 
-            <button type="button" id="btn-pakai-hasil-calc" class="btn-utama-penuh">
-              Kirim Nominal ke Form Beranda
-            </button>
-          </div>
+            <div class="form-grup">
+              <label for="input-keterangan">Keterangan</label>
+              <input id="input-keterangan" type="text" placeholder="Contoh: Makan siang, Gaji, Bensin" />
+            </div>
 
-          <div id="calc-panel-riwayat" class="calc-panel-riwayat tersembunyi">
-            <div class="calc-riwayat-head">
-              <h4>Riwayat Perhitungan</h4>
-              <button type="button" id="btn-hapus-riwayat-calc" class="btn-kecil btn-bahaya">
-                Hapus Riwayat
+            <div class="form-grup">
+              <label for="input-memo-transaksi">Catatan Tambahan / Lokasi (Opsional)</label>
+              <input id="input-memo-transaksi" type="text" placeholder="Contoh: Warung dekat kantor / QRIS" />
+            </div>
+
+            <div class="form-aksi-ganda">
+              <button id="btn-batal-edit-transaksi" type="button" class="btn-sekunder spring-btn ripple-target tersembunyi">
+                Batal Edit
               </button>
             </div>
-            <div id="daftar-riwayat-calc" class="calc-riwayat-list"></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ==================== HALAMAN CATATAN & HUTANG PIUTANG ==================== -->
+      <section id="page-catatan" class="page tersembunyi" aria-label="Catatan dan Hutang Piutang">
+        <div class="kartu glass-card">
+          <div class="section-head">
+            <h2>Menu Catatan & Piutang</h2>
+            <span class="badge-netral">Pilih Emblem</span>
+          </div>
+          <p class="teks-bantu">Klik salah satu emblem di bawah untuk membuka bagian yang dibutuhkan.</p>
+
+          <div class="emblem-grid-catatan" role="group" aria-label="Pilihan emblem catatan">
+            <button type="button" id="emblem-buka-memo" class="emblem-card-btn spring-btn ripple-target" data-buka-panel="panel-memo-keuangan">
+              <span class="emblem-ikon" aria-hidden="true">📝</span>
+              <span class="emblem-judul">Catatan & Memo</span>
+              <span class="emblem-sub">Tulis & cari memo</span>
+            </button>
+
+            <button type="button" id="emblem-buka-hp" class="emblem-card-btn spring-btn ripple-target" data-buka-panel="panel-buku-hp">
+              <span class="emblem-ikon" aria-hidden="true">📒</span>
+              <span class="emblem-judul">Hutang Piutang</span>
+              <span class="emblem-sub">Catat, cicil & lunas</span>
+            </button>
+
+            <button type="button" id="emblem-buka-tempo" class="emblem-card-btn spring-btn ripple-target" data-buka-panel="panel-jatuh-tempo">
+              <span class="emblem-ikon" aria-hidden="true">⏰</span>
+              <span class="emblem-judul">Jatuh Tempo</span>
+              <span class="emblem-sub">Cek tenggat aktif</span>
+            </button>
+
+            <button type="button" id="emblem-buka-rekap" class="emblem-card-btn spring-btn ripple-target" data-buka-panel="panel-rekap-catatan">
+              <span class="emblem-ikon" aria-hidden="true">📌</span>
+              <span class="emblem-judul">Rekap Singkat</span>
+              <span class="emblem-sub">Pin & ringkasan</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel Tersembunyi 1: Catatan Keuangan & Memo -->
+        <div id="panel-memo-keuangan" class="kartu glass-card tersembunyi">
+          <div class="section-head">
+            <h2>Catatan Keuangan & Memo</h2>
+            <div class="aksi-kanan-kecil">
+              <input id="cari-catatan-input" type="search" class="input-cari-kecil" placeholder="Cari memo..." />
+              <button type="button" class="btn-kecil" data-tutup-panel="panel-memo-keuangan">Tutup</button>
+            </div>
+          </div>
+
+          <form id="form-catatan" novalidate>
+            <div class="form-grup">
+              <input id="input-judul-catatan" type="text" placeholder="Judul catatan" />
+            </div>
+            <div class="form-grup">
+              <textarea id="input-isi-catatan" rows="3" placeholder="Tulis catatan keuangan atau pengingat..."></textarea>
+            </div>
+            <div class="form-opsi-baris">
+              <label class="switch-label" for="toggle-pin-catatan">
+                <span>Sematkan Catatan (Pin di Atas)</span>
+                <input id="toggle-pin-catatan" type="checkbox" class="switch-input" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+            <button id="btn-simpan-catatan" type="submit" class="btn-utama spring-btn ripple-target">
+              SIMPAN CATATAN
+            </button>
+          </form>
+
+          <div id="daftar-catatan" class="daftar-item"></div>
+          <div id="empty-state-catatan" class="empty-state tersembunyi">
+            <span class="empty-ikon" aria-hidden="true">📝</span>
+            <p class="empty-judul">Belum ada catatan keuangan.</p>
+            <p class="empty-sub">Simpan pengingat tagihan, rencana belanja, atau memo penting di atas.</p>
+          </div>
+        </div>
+
+        <!-- Panel Tersembunyi 2: Buku Hutang Piutang -->
+        <div id="panel-buku-hp" class="kartu glass-card tersembunyi">
+          <div class="section-head">
+            <h2>Buku Hutang Piutang</h2>
+            <div class="aksi-kanan-kecil">
+              <input id="cari-hutang-input" type="search" class="input-cari-kecil" placeholder="Cari nama / ket..." />
+              <button type="button" class="btn-kecil" data-tutup-panel="panel-buku-hp">Tutup</button>
+            </div>
+          </div>
+
+          <div class="ringkasan">
+            <div class="box box-hutang">
+              <span class="label">Hutang Aktif</span>
+              <strong id="total-hutang-aktif" class="nilai-keluar">Rp0</strong>
+            </div>
+            <div class="box box-piutang">
+              <span class="label">Piutang Aktif</span>
+              <strong id="total-piutang-aktif" class="nilai-masuk">Rp0</strong>
+            </div>
+          </div>
+
+          <form id="form-hutang-piutang" novalidate>
+            <div class="form-grup">
+              <select id="input-hp-jenis">
+                <option value="hutang">Hutang (Saya berhutang)</option>
+                <option value="piutang">Piutang (Orang berhutang ke saya)</option>
+              </select>
+            </div>
+            <div class="form-grup">
+              <input id="input-hp-nama" type="text" placeholder="Nama pihak / teman" required />
+            </div>
+            <div class="form-grup">
+              <input id="input-hp-nominal" type="number" inputmode="numeric" min="1" placeholder="Nominal (contoh: 100000)" required />
+              <p id="error-nominal-hp" class="field-error tersembunyi"></p>
+            </div>
+            <div class="form-grup">
+              <label for="input-hp-jatuh-tempo">Tanggal Jatuh Tempo (Opsional)</label>
+              <input id="input-hp-jatuh-tempo" type="date" />
+            </div>
+            <div class="form-grup">
+              <input id="input-hp-keterangan" type="text" placeholder="Keterangan (opsional)" />
+            </div>
+            <button id="btn-simpan-hp" type="submit" class="btn-utama spring-btn ripple-target">
+              SIMPAN HUTANG / PIUTANG
+            </button>
+          </form>
+
+          <div class="filter-chip-row" role="tablist" aria-label="Filter status hutang piutang">
+            <button type="button" class="chip-filter aktif ripple-target" data-filter-hp="semua">Semua</button>
+            <button type="button" class="chip-filter ripple-target" data-filter-hp="hutang">Hutang</button>
+            <button type="button" class="chip-filter ripple-target" data-filter-hp="piutang">Piutang</button>
+            <button type="button" class="chip-filter ripple-target" data-filter-hp="lunas">Lunas</button>
+          </div>
+
+          <div id="ringkasan-hp-per-orang" class="hp-per-orang-box"></div>
+
+          <div id="daftar-hutang-piutang" class="daftar-item"></div>
+          <div id="empty-state-hp" class="empty-state">
+            <span class="empty-ikon" aria-hidden="true">📒</span>
+            <p class="empty-judul">Belum ada data hutang atau piutang.</p>
+            <p class="empty-sub">Catat pinjaman atau tagihan agar jatuh tempo dan cicilan mudah dipantau.</p>
+          </div>
+        </div>
+
+        <!-- Panel Tersembunyi 3: Emblem Jatuh Tempo -->
+        <div id="panel-jatuh-tempo" class="kartu glass-card tersembunyi">
+          <div class="section-head">
+            <h2>Daftar Jatuh Tempo</h2>
+            <button type="button" class="btn-kecil" data-tutup-panel="panel-jatuh-tempo">Tutup</button>
+          </div>
+          <div id="daftar-jatuh-tempo" class="daftar-item"></div>
+        </div>
+
+        <!-- Panel Tersembunyi 4: Emblem Rekap Singkat -->
+        <div id="panel-rekap-catatan" class="kartu glass-card tersembunyi">
+          <div class="section-head">
+            <h2>Rekap Singkat Catatan & Piutang</h2>
+            <button type="button" class="btn-kecil" data-tutup-panel="panel-rekap-catatan">Tutup</button>
+          </div>
+          <div id="isi-rekap-catatan" class="rekap-catatan-box"></div>
+        </div>
+      </section>
+
+      <!-- ==================== HALAMAN AKTIVITAS ==================== -->
+      <section id="page-aktivitas" class="page tersembunyi" aria-label="Aktivitas dan Statistik">
+        <div class="kartu infografis-hero glass-card">
+          <div class="section-head">
+            <div>
+              <span class="badge-aksen">STATISTIK KEUANGAN</span>
+              <h2 style="margin-top:6px;">Ringkasan & Rekap Aktivitas</h2>
+            </div>
+            <span class="badge-netral">Aktivitas</span>
+          </div>
+
+          <div class="stat-infografis-grid">
+            <div class="stat-tile tile-masuk">
+              <span class="stat-tile-label">PEMASUKAN</span>
+              <strong id="stat-total-masuk" class="stat-tile-angka nilai-masuk">Rp0</strong>
+              <span class="stat-tile-sub">Total masuk</span>
+            </div>
+
+            <div class="stat-tile tile-keluar">
+              <span class="stat-tile-label">PENGELUARAN</span>
+              <strong id="stat-total-keluar" class="stat-tile-angka nilai-keluar">Rp0</strong>
+              <span class="stat-tile-sub">Total keluar</span>
+            </div>
+
+            <div class="stat-tile tile-selisih">
+              <span class="stat-tile-label">SELISIH BERSIH</span>
+              <strong id="aktivitas-selisih-nilai" class="stat-tile-angka">Rp0</strong>
+              <span class="stat-tile-sub">Periode terpilih</span>
+            </div>
+
+            <div class="stat-tile tile-rasio">
+              <span class="stat-tile-label">RASIO KELUAR</span>
+              <strong id="stat-rasio-keluar" class="stat-tile-angka">0%</strong>
+              <span class="stat-tile-sub">Dari pemasukan</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Periode, Urutan & Filter Multi-Kriteria -->
+        <div class="kartu glass-card">
+          <div class="section-head">
+            <h2>Periode & Filter</h2>
+          </div>
+
+          <div class="filter-chip-row" aria-label="Filter periode waktu">
+            <button type="button" class="chip-filter aktif ripple-target" data-periode="semua">Semua</button>
+            <button type="button" class="chip-filter ripple-target" data-periode="harian">Harian</button>
+            <button type="button" class="chip-filter ripple-target" data-periode="bulanan">Bulanan</button>
+            <button type="button" class="chip-filter ripple-target" data-periode="tahunan">Tahunan</button>
+          </div>
+
+          <div class="filter-chip-row" aria-label="Filter jenis transaksi">
+            <button type="button" class="chip-filter aktif ripple-target" data-jenis-filter="semua">Semua</button>
+            <button type="button" class="chip-filter ripple-target" data-jenis-filter="pemasukan">Pemasukan</button>
+            <button type="button" class="chip-filter ripple-target" data-jenis-filter="pengeluaran">Pengeluaran</button>
+          </div>
+
+          <div class="form-grup">
+            <input id="cari-transaksi-input" type="search" placeholder="Cari keterangan atau kategori..." />
+          </div>
+
+          <div class="grid-filter-lanjutan">
+            <div class="form-grup">
+              <label for="filter-kategori-select">Kategori</label>
+              <select id="filter-kategori-select">
+                <option value="">Semua Kategori</option>
+              </select>
+            </div>
+            <div class="form-grup">
+              <label for="sort-transaksi-select">Urutkan</label>
+              <select id="sort-transaksi-select">
+                <option value="terbaru">Terbaru</option>
+                <option value="terlama">Terlama</option>
+                <option value="nominal-besar">Nominal Terbesar</option>
+                <option value="nominal-kecil">Nominal Terkecil</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-filter-lanjutan">
+            <div class="form-grup">
+              <label for="filter-nominal-min">Nominal Min (Rp)</label>
+              <input id="filter-nominal-min" type="number" inputmode="numeric" min="0" placeholder="0" />
+            </div>
+            <div class="form-grup">
+              <label for="filter-nominal-max">Nominal Maks (Rp)</label>
+              <input id="filter-nominal-max" type="number" inputmode="numeric" min="0" placeholder="Tak terbatas" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Analisis & Kebiasaan Keuangan -->
+        <div class="kartu glass-card">
+          <div class="section-head">
+            <h2>Analisis & Kebiasaan Keuangan</h2>
+          </div>
+
+          <div class="analisis-grid">
+            <div class="analisis-box">
+              <span class="label">Bulan Ini vs Bulan Lalu (Keluar)</span>
+              <strong id="perbandingan-bulan-keluar">0%</strong>
+              <p id="perbandingan-bulan-detail" class="teks-bantu">Bandingkan pengeluaran bulanan.</p>
+            </div>
+            <div class="analisis-box">
+              <span class="label">Rata-Rata Pengeluaran Harian</span>
+              <strong id="rata-rata-pengeluaran-harian">Rp0</strong>
+              <p id="rata-rata-harian-detail" class="teks-bantu">Berdasarkan periode berjalan.</p>
+            </div>
+          </div>
+
+          <div class="top-pengeluaran-box">
+            <h3>Top 3 Pengeluaran Terbesar</h3>
+            <ul id="top-3-pengeluaran-list" class="daftar-top-3"></ul>
+          </div>
+
+          <div class="tren-harian-box">
+            <h3>Tren Pengeluaran Harian (7 Hari)</h3>
+            <div id="grafik-tren-harian" class="tren-chart" role="img" aria-label="Grafik tren pengeluaran 7 hari terakhir"></div>
+          </div>
+        </div>
+
+        <!-- Diagram Kategori -->
+        <div class="kartu glass-card">
+          <div class="section-head">
+            <h2>Diagram Kategori</h2>
+            <div class="segmented-kecil">
+              <button type="button" id="btn-diagram-keluar" class="seg-btn aktif ripple-target">Keluar</button>
+              <button type="button" id="btn-diagram-masuk" class="seg-btn ripple-target">Masuk</button>
+            </div>
+          </div>
+          <div id="diagram-kategori-list" class="diagram-list"></div>
+        </div>
+
+        <!-- Rincian Per Kategori -->
+        <div class="kartu glass-card">
+          <h2>Rekapitulasi Per Kategori</h2>
+          <div class="rincian-kategori-grid">
+            <div class="rincian-kolom">
+              <h3>Pemasukan</h3>
+              <div id="rincian-kategori-masuk" class="rincian-item-list"></div>
+            </div>
+            <div class="rincian-kolom">
+              <h3>Pengeluaran</h3>
+              <div id="rincian-kategori-keluar" class="rincian-item-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Daftar Transaksi -->
+        <div class="kartu glass-card">
+          <div class="section-head">
+            <h2>Daftar Transaksi</h2>
+            <button id="btn-hapus-hasil-filter" type="button" class="btn-bahaya-kecil spring-btn ripple-target">
+              Hapus Hasil Filter
+            </button>
+          </div>
+          <div id="daftar-transaksi-terkelompok" class="daftar-transaksi-grup"></div>
+          <div id="empty-state-transaksi" class="empty-state tersembunyi">
+            <span class="empty-ikon" aria-hidden="true">💸</span>
+            <p class="empty-judul">Belum ada transaksi yang cocok.</p>
+            <p class="empty-sub">Coba ubah filter atau catat transaksi baru dari Beranda atau Voice.</p>
           </div>
         </div>
       </section>
 
-      <!-- 5. HALAMAN SAYA (PROFIL, BERI HADIAH, PENGATURAN & HAPUS SEMUA DATA) -->
-      <section id="page-saya" class="page" aria-label="Saya">
-        <div class="panel-card">
-          <h3>Profil Pengguna</h3>
-          <p class="subtext">Disimpan otomatis di browser perangkat ini.</p>
+      <!-- ==================== HALAMAN KALKULATOR + RIWAYAT + KONVERSI DI EMBLEM ==================== -->
+      <section id="page-kalkulator" class="page tersembunyi" aria-label="Kalkulator">
+        <div class="kartu kalk-kartu-utama glass-card">
+          <div class="section-head">
+            <h2>Kalkulator</h2>
+            <div class="segmented-kecil">
+              <button type="button" id="btn-mode-keypad" class="seg-btn aktif ripple-target">Keypad</button>
+              <button type="button" id="btn-mode-riwayat-kalk" class="seg-btn ripple-target">Riwayat</button>
+            </div>
+          </div>
 
-          <label class="label-input" for="profil-nama">Nama Panggilan</label>
-          <input type="text" id="profil-nama" placeholder="Contoh: Ryan">
+          <p id="kalkulator-estimasi-saldo" class="estimasi-saldo-teks">
+            Perkiraan sisa saldo setelah dihitung: Rp0
+          </p>
 
-          <label class="label-input" for="profil-catatan">Target / Catatan Keuangan</label>
-          <input type="text" id="profil-catatan" placeholder="Contoh: Dana darurat 6 bulan">
+          <!-- Mode Keypad -->
+          <div id="kalkulator-keypad-view">
+            <div class="kalk-layar">
+              <div id="kalk-ekspresi" class="kalk-ekspresi"></div>
+              <div id="kalk-hasil" class="kalk-hasil" data-raw="0">0</div>
+            </div>
 
-          <button type="button" id="btn-simpan-profil" class="btn-utama-penuh">
-            Simpan Profil
-          </button>
+            <div class="kalk-util-row">
+              <button id="btn-salin-hasil-kalk" type="button" class="btn-sekunder btn-sm spring-btn ripple-target">
+                Salin Hasil
+              </button>
+              <button type="button" id="btn-pakai-nominal-atas" class="btn-sekunder btn-sm spring-btn ripple-target" data-kalk="PAKAI">
+                Pakai Nominal
+              </button>
+            </div>
+
+            <div class="kalk-grid-bulat">
+              <button type="button" class="kalk-btn-bulat kalk-op spring-btn ripple-target" data-kalk="C">C</button>
+              <button type="button" class="kalk-btn-bulat kalk-op spring-btn ripple-target" data-kalk="%">%</button>
+              <button type="button" class="kalk-btn-bulat kalk-op spring-btn ripple-target" data-kalk="BACKSPACE" aria-label="Hapus satu digit">
+                <svg class="icon-backspace" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+                  <line x1="18" y1="9" x2="12" y2="15"></line>
+                  <line x1="12" y1="9" x2="18" y2="15"></line>
+                </svg>
+              </button>
+              <button type="button" class="kalk-btn-bulat kalk-op spring-btn ripple-target" data-kalk="/">÷</button>
+
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="7">7</button>
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="8">8</button>
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="9">9</button>
+              <button type="button" class="kalk-btn-bulat kalk-op spring-btn ripple-target" data-kalk="*">×</button>
+
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="4">4</button>
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="5">5</button>
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="6">6</button>
+              <button type="button" class="kalk-btn-bulat kalk-op spring-btn ripple-target" data-kalk="-">−</button>
+
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="1">1</button>
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="2">2</button>
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="3">3</button>
+              <button type="button" class="kalk-btn-bulat kalk-op spring-btn ripple-target" data-kalk="+">+</button>
+
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="00">00</button>
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk="0">0</button>
+              <button type="button" class="kalk-btn-bulat spring-btn ripple-target" data-kalk=".">,</button>
+              <button type="button" class="kalk-btn-bulat kalk-sama-aksen spring-btn ripple-target" data-kalk="=">=</button>
+            </div>
+          </div>
+
+          <!-- Mode Riwayat Kalkulator -->
+          <div id="kalkulator-riwayat-view" class="tersembunyi">
+            <div id="daftar-riwayat-kalkulator" class="daftar-item"></div>
+            <div id="empty-state-kalkulator" class="empty-state">
+              <span class="empty-ikon" aria-hidden="true">🧮</span>
+              <p class="empty-judul">Belum ada riwayat perhitungan.</p>
+              <p class="empty-sub">Hasil hitungan dengan tombol (=) akan tersimpan di sini.</p>
+            </div>
+          </div>
         </div>
 
-        <div class="panel-card hadiah-card">
-          <span class="hadiah-badge">Dukungan Pembuat</span>
-          <h3>Beri Hadiah untuk Pembuat</h3>
-          <p class="hadiah-pembuat">Dibuat oleh <strong>Ryan Permana</strong></p>
-
-          <div class="rekening-box">
+        <!-- Emblem Pemicu & Panel Pengonversi Satuan di Bawah Kalkulator -->
+        <div class="kartu glass-card">
+          <div class="pengaturan-trigger-row">
             <div>
-              <small>Bank BNI</small>
-              <strong id="no-rekening-bni">1903852908</strong>
+              <h2>Pengonversi Satuan</h2>
+              <p class="teks-bantu">Klik emblem untuk membuka konversi panjang, berat, suhu, atau volume.</p>
             </div>
-            <button type="button" id="btn-salin-rekening" class="btn-salin-rek">
-              Salin Rekening
+            <button
+              id="btn-emblem-konversi"
+              type="button"
+              class="btn-emblem-gear spring-btn ripple-target"
+              aria-label="Buka atau tutup pengonversi satuan"
+              aria-expanded="false"
+              title="Pengonversi Satuan"
+            >
+              <span class="gear-emoji" aria-hidden="true">⚖️</span>
             </button>
           </div>
 
-          <div class="hadiah-alasan">
-            <p>
-              Aplikasi <strong>RYAN FINANCE</strong> dibuat mandiri oleh <strong>Ryan Permana</strong> agar bisa <strong>gratis dipakai</strong> siapa saja untuk mencatat keuangan sehari-hari tanpa biaya berlangganan.
-            </p>
-            <p>
-              Seluruh data keuangan Anda <strong>aman 100%</strong> karena tersimpan langsung di perangkat Anda sendiri tanpa dikirim ke server pihak ketiga, dan aplikasi ini akan <strong>terus berkembang</strong> dengan fitur-fitur baru yang makin bermanfaat. Jika aplikasi ini membantu keuangan Anda, hadiah kecil Anda menjadi semangat besar untuk terus merawat dan mengembangkannya.
-            </p>
+          <div id="panel-konversi-satuan" class="konversi-drawer tersembunyi">
+            <div class="form-grup">
+              <label for="konversi-kategori">Jenis Satuan</label>
+              <select id="konversi-kategori">
+                <option value="panjang">Panjang (km, m, cm, mm)</option>
+                <option value="berat">Berat / Massa (kg, g, mg, ons)</option>
+                <option value="suhu">Suhu (°C, °F, K)</option>
+                <option value="volume">Volume (L, mL)</option>
+              </select>
+            </div>
+
+            <div class="grid-filter-lanjutan">
+              <div class="form-grup">
+                <label for="konversi-dari-satuan">Dari</label>
+                <select id="konversi-dari-satuan"></select>
+              </div>
+              <div class="form-grup">
+                <label for="konversi-ke-satuan">Ke</label>
+                <select id="konversi-ke-satuan"></select>
+              </div>
+            </div>
+
+            <div class="form-grup">
+              <label for="konversi-nilai-input">Nilai Awal</label>
+              <input id="konversi-nilai-input" type="number" inputmode="decimal" step="any" placeholder="Masukkan angka" value="1" />
+            </div>
+
+            <div class="konversi-hasil-box">
+              <span class="label">Hasil Konversi</span>
+              <strong id="konversi-hasil-teks" class="konversi-hasil-angka">0</strong>
+            </div>
           </div>
         </div>
+      </section>
 
-        <div class="panel-card">
-          <h3>Pengaturan</h3>
-          <p class="subtext">Atur privasi tampilan, kunci PIN, serta cadangan data aplikasi.</p>
-
-          <div class="pengaturan-row">
+      <!-- ==================== HALAMAN SAYA ==================== -->
+      <section id="page-saya" class="page tersembunyi" aria-label="Profil dan Pengaturan">
+        <!-- Kartu Akun & Sinkronisasi Cloud (Firebase) -->
+        <div class="kartu glass-card">
+          <div class="section-head">
             <div>
-              <strong>Sembunyikan Nominal Otomatis</strong>
-              <small>Otomatis menyamarkan saldo, pemasukan &amp; pengeluaran saat dibuka.</small>
+              <h2>Akun & Sinkronisasi Cloud</h2>
+              <p id="firebase-user-info" class="teks-bantu">Belum login — data tersimpan lokal (offline-first).</p>
             </div>
-            <input type="checkbox" id="pengaturan-auto-sembunyi" class="toggle-switch">
+            <span id="firebase-auth-badge" class="badge-netral">Lokal</span>
+          </div>
+          <div class="form-aksi-ganda">
+            <button id="btn-firebase-login" type="button" class="btn-utama spring-btn ripple-target">
+              Masuk dengan Google
+            </button>
+            <button id="btn-firebase-logout" type="button" class="btn-sekunder spring-btn ripple-target tersembunyi">
+              Keluar
+            </button>
+          </div>
+        </div>
+
+        <!-- Apresiasi & Dukungan (Opsi 2) -->
+        <div class="kartu glass-card">
+          <div class="section-head">
+            <h2>Apresiasi & Dukungan</h2>
+            <span class="badge-sukarela">Sukarela</span>
+          </div>
+          <p class="teks-bantu">
+            RYAN FINANCE dibuat untuk membantu mencatat keuangan sehari-hari dengan sederhana. Dukungan sukarela melalui QR berikut bersifat opsional dan akan digunakan untuk pengembangan fitur serta pemeliharaan aplikasi. Terima kasih atas apresiasi dan kepercayaan kamu.
+          </p>
+          <div class="qr-tombol-tengah">
+            <button id="btn-buka-qr-saweria" type="button" class="btn-utama btn-qr-tengah spring-btn ripple-target">
+              Buka QR
+            </button>
+            <button id="btn-tutup-qr-saweria" type="button" class="btn-sekunder btn-qr-tengah spring-btn ripple-target tersembunyi">
+              Tutup QR
+            </button>
           </div>
 
-          <div class="pengaturan-blok">
-            <label class="label-input" for="pengaturan-pin-input">Kunci PIN (4–6 Digit)</label>
-            <input type="password" inputmode="numeric" maxlength="6" id="pengaturan-pin-input" placeholder="Kosongkan atau isi 4-6 angka">
-            <div class="pengaturan-aksi-bar">
-              <button type="button" id="btn-simpan-pin" class="btn-sekunder">Simpan PIN</button>
-              <button type="button" id="btn-hapus-pin" class="btn-bahaya">Nonaktifkan PIN</button>
+          <div id="panel-qr-saweria" class="panel-qr tersembunyi">
+            <p class="qr-atas-nama">QR DANA — RYAN PERMANA</p>
+            <img id="img-qr-dana" src="./qr-dana.png" alt="Kode QR DANA atas nama Ryan Permana" class="gambar-qr" />
+            <div class="qr-aksi-baris">
+              <a id="btn-unduh-qr" href="./qr-dana.png" download="qr-dana-ryan-finance.png" class="btn-sekunder spring-btn ripple-target">
+                Simpan QR
+              </a>
+              <button id="btn-toggle-bukti-dukungan" type="button" class="btn-sekunder spring-btn ripple-target">
+                Kirim Bukti
+              </button>
             </div>
-            <p id="status-pin-info" class="subtext status-pin-teks">Status PIN: Nonaktif</p>
-          </div>
-
-          <div class="pengaturan-blok">
-            <label class="label-input">Cadangan &amp; Pulihkan Data (JSON)</label>
-            <div class="pengaturan-aksi-bar">
-              <button type="button" id="btn-ekspor-json" class="btn-sekunder">Ekspor Data</button>
-              <label for="input-impor-json" class="btn-impor-label">Impor Data</label>
-              <input type="file" id="input-impor-json" accept=".json,application/json" class="tersembunyi">
+            <div id="form-bukti-dukungan" class="bukti-dukungan-box tersembunyi">
+              <input id="input-catatan-dukungan" type="text" placeholder="Pesan atau catatan dukungan (opsional)" />
+              <button id="btn-kirim-dukungan" type="button" class="btn-utama spring-btn ripple-target">
+                Kirim Apresiasi
+              </button>
+            </div>
+            <div id="animasi-terima-kasih" class="terima-kasih-kartun tersembunyi" aria-live="polite">
+              <span class="hati-animasi" aria-hidden="true">💖</span>
+              <p>Terima kasih atas apresiasi & dukungannya!</p>
             </div>
           </div>
         </div>
 
-        <div class="panel-card zona-hapus-semua">
-          <h3>Hapus Semua Data</h3>
-          <p class="subtext">
-            Menghapus seluruh transaksi, catatan, riwayat kalkulator, dan profil di perangkat ini secara permanen.
-          </p>
-          <button type="button" id="btn-hapus-semua-data" class="btn-bahaya btn-hapus-semua-aksi">
-            Hapus Semua Data
-          </button>
+        <!-- Emblem Gerigi (⚙️) Pemicu Seluruh Fitur Pengaturan -->
+        <div class="kartu glass-card">
+          <div class="pengaturan-trigger-row">
+            <div>
+              <h2>Pengaturan Aplikasi</h2>
+              <p class="teks-bantu">Klik emblem gerigi untuk membuka profil, anggaran bulanan, keamanan, & cadangan data.</p>
+            </div>
+            <button
+              id="btn-toggle-pengaturan-gear"
+              type="button"
+              class="btn-emblem-gear spring-btn ripple-target"
+              aria-label="Buka atau tutup menu pengaturan"
+              aria-expanded="false"
+              title="Pengaturan"
+            >
+              <span class="gear-emoji" aria-hidden="true">⚙️</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Wadah Seluruh Pengaturan -->
+        <div id="panel-pengaturan-lengkap" class="pengaturan-drawer tersembunyi">
+          <div class="kartu glass-card">
+            <div class="section-head">
+              <h2>Profil Pengguna</h2>
+              <span class="badge-netral">Lokal</span>
+            </div>
+            <p class="teks-bantu">Disimpan otomatis di browser perangkat ini.</p>
+            <form id="form-profil" novalidate>
+              <div class="form-grup">
+                <input id="input-profil-nama" type="text" placeholder="Nama panggilan (contoh: Ryan)" />
+              </div>
+              <div class="form-grup">
+                <input id="input-profil-tujuan" type="text" placeholder="Tujuan keuangan (contoh: Dana darurat 6 bulan)" />
+              </div>
+              <button id="btn-simpan-profil" type="submit" class="btn-utama spring-btn ripple-target">
+                Simpan Profil
+              </button>
+            </form>
+          </div>
+
+          <div class="kartu glass-card">
+            <div class="section-head">
+              <div>
+                <h2>Anggaran Pengeluaran Bulanan</h2>
+                <p id="budget-status-teks" class="teks-bantu">Belum ada batas anggaran bulanan diatur.</p>
+              </div>
+              <span id="budget-persen-badge" class="badge-netral">0%</span>
+            </div>
+            <div class="progress-track" aria-hidden="true">
+              <div id="budget-progress-bar" class="progress-fill" style="width: 0%;"></div>
+            </div>
+            <div class="budget-meta">
+              <span>Terpakai: <strong id="budget-terpakai">Rp0</strong></span>
+              <span>Batas: <strong id="budget-batas">Rp0</strong></span>
+            </div>
+            <div class="form-baris-compact">
+              <input id="input-budget-bulanan" type="number" inputmode="numeric" min="0" placeholder="Atur batas bulanan (contoh: 2000000)" />
+              <button id="btn-simpan-budget" type="button" class="btn-sekunder spring-btn ripple-target">Simpan Batas</button>
+            </div>
+          </div>
+
+          <div class="kartu glass-card">
+            <div class="section-head">
+              <h2>Tampilan, Aksesibilitas & Keamanan</h2>
+              <span class="badge-privasi">Privasi</span>
+            </div>
+
+            <div class="pengaturan-item">
+              <label class="switch-label" for="toggle-sembunyi-saldo">
+                <span>Sembunyikan saldo otomatis saat aplikasi dibuka</span>
+                <input id="toggle-sembunyi-saldo" type="checkbox" class="switch-input" checked />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="pengaturan-item">
+              <label class="switch-label" for="toggle-tema-terang">
+                <span>Mode Tema Terang (Light Mode)</span>
+                <input id="toggle-tema-terang" type="checkbox" class="switch-input" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="pengaturan-item">
+              <label class="switch-label" for="toggle-font-besar">
+                <span>Ukuran Teks Lebih Besar (Aksesibilitas)</span>
+                <input id="toggle-font-besar" type="checkbox" class="switch-input" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="pengaturan-item">
+              <label class="switch-label" for="toggle-reduced-motion">
+                <span>Kurangi Animasi Gerak (Reduced Motion)</span>
+                <input id="toggle-reduced-motion" type="checkbox" class="switch-input" />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="pengaturan-item">
+              <label class="switch-label" for="toggle-haptic-feedback">
+                <span>Umpan Balik Getar Halus (Haptic)</span>
+                <input id="toggle-haptic-feedback" type="checkbox" class="switch-input" checked />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="pengaturan-item">
+              <label for="select-autolock-menit">Kunci Otomatis Saat Tidak Aktif / Pindah Tab</label>
+              <select id="select-autolock-menit">
+                <option value="0">Nonaktif</option>
+                <option value="1">Setelah 1 menit</option>
+                <option value="3">Setelah 3 menit</option>
+                <option value="5">Setelah 5 menit</option>
+              </select>
+            </div>
+
+            <div class="form-grup">
+              <input id="pin-atur-input" type="password" inputmode="numeric" maxlength="6" placeholder="Atur PIN (4–6 angka)" />
+            </div>
+            <div class="form-aksi-ganda">
+              <button id="btn-simpan-pin" type="button" class="btn-utama spring-btn ripple-target">SIMPAN PIN</button>
+              <button id="btn-nonaktifkan-pin" type="button" class="btn-sekunder spring-btn ripple-target">NONAKTIFKAN PIN</button>
+            </div>
+            <p id="status-pin-teks" class="status-pin">Status PIN: Nonaktif</p>
+
+            <div class="cadangan-box">
+              <h3>Cadangan & Data Aplikasi</h3>
+              <p id="info-terakhir-ekspor" class="teks-bantu">Terakhir ekspor: Belum pernah</p>
+              <p id="info-penggunaan-storage" class="teks-bantu">Penyimpanan lokal terpakai: 0 KB</p>
+
+              <div class="form-aksi-ganda">
+                <button id="btn-ekspor-json" type="button" class="btn-sekunder spring-btn ripple-target">Ekspor JSON</button>
+                <button id="btn-ekspor-csv" type="button" class="btn-sekunder spring-btn ripple-target">Ekspor CSV</button>
+              </div>
+              <div class="form-aksi-ganda">
+                <label for="input-impor-json" class="btn-sekunder btn-label-file spring-btn ripple-target">
+                  Impor JSON
+                </label>
+                <input id="input-impor-json" type="file" accept=".json,application/json" class="tersembunyi" />
+                <button id="btn-reset-demo" type="button" class="btn-sekunder spring-btn ripple-target">Reset Data Uji</button>
+              </div>
+              <button id="btn-hapus-semua-data" type="button" class="btn-bahaya spring-btn ripple-target">
+                Hapus Semua Data
+              </button>
+            </div>
+          </div>
         </div>
       </section>
     </main>
 
-    <!-- BOTTOM NAVIGATION BAR (5 MENU) -->
-    <nav class="bottom-nav" aria-label="Navigasi Utama">
-      <button type="button" class="nav-item" data-page="catatan">
-        <span class="nav-icon">✎</span>
-        <span>Catatan</span>
+    <!-- Baris Aksi Mengambang di Beranda: Voice & Simpan Transaksi -->
+    <div id="beranda-floating-actions" class="beranda-floating-actions">
+      <button
+        id="btn-voice-floating"
+        type="button"
+        class="btn-voice-floating voice-kalem spring-btn ripple-target"
+        aria-label="Rekam suara transaksi"
+        aria-pressed="false"
+        title="Voice"
+      >
+        <svg class="icon-mic-kalem" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="2" width="6" height="11" rx="3"></rect>
+          <path d="M5 10v1a7 7 0 0 0 14 0v-1"></path>
+          <line x1="12" y1="18" x2="12" y2="22"></line>
+        </svg>
+        <span id="label-voice-floating" class="voice-floating-label">Voice</span>
       </button>
 
-      <button type="button" class="nav-item" data-page="aktivitas">
-        <span class="nav-icon">☰</span>
-        <span>Aktivitas</span>
+      <button
+        id="btn-simpan-transaksi-floating"
+        type="submit"
+        form="form-transaksi"
+        class="btn-simpan-floating spring-btn ripple-target"
+      >
+        Simpan Transaksi
+      </button>
+    </div>
+
+    <!-- Navigasi Bawah 5 Tab: Catatan | Aktivitas | Beranda (Tengah) | Kalkulator | Saya -->
+    <nav id="bottom-nav" class="bottom-nav glass-nav" aria-label="Navigasi Utama">
+      <button type="button" class="nav-item ripple-target" data-target-page="page-catatan" aria-label="Catatan">
+        <span class="nav-ikon" aria-hidden="true">📝</span>
+        <span class="nav-teks">Catatan</span>
       </button>
 
-      <button type="button" class="nav-item aktif" data-page="beranda">
-        <span class="nav-icon">⌂</span>
-        <span>Beranda</span>
+      <button type="button" class="nav-item ripple-target" data-target-page="page-aktivitas" aria-label="Aktivitas">
+        <span class="nav-ikon" aria-hidden="true">📊</span>
+        <span class="nav-teks">Aktivitas</span>
       </button>
 
-      <button type="button" class="nav-item" data-page="kalkulator">
-        <span class="nav-icon">⊞</span>
-        <span>Kalkulator</span>
+      <button type="button" class="nav-item nav-item-tengah aktif ripple-target" data-target-page="page-beranda" aria-label="Beranda">
+        <span class="nav-ikon" aria-hidden="true">🏠</span>
+        <span class="nav-teks">Beranda</span>
       </button>
 
-      <button type="button" class="nav-item" data-page="saya">
-        <span class="nav-icon">◉</span>
-        <span>Saya</span>
+      <button type="button" class="nav-item ripple-target" data-target-page="page-kalkulator" aria-label="Kalkulator">
+        <span class="nav-ikon" aria-hidden="true">🧮</span>
+        <span class="nav-teks">Kalkulator</span>
+      </button>
+
+      <button type="button" class="nav-item ripple-target" data-target-page="page-saya" aria-label="Saya">
+        <span class="nav-ikon" aria-hidden="true">👤</span>
+        <span class="nav-teks">Saya</span>
       </button>
     </nav>
   </div>
 
-  <script src="script.js"></script>
+  <!-- Modal Konfirmasi -->
+  <div id="confirm-modal" class="modal-backdrop tersembunyi" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-card glass-card">
+      <h3 id="confirm-modal-title">Konfirmasi Tindakan</h3>
+      <p id="confirm-modal-message">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+      <div class="form-aksi-ganda">
+        <button id="btn-confirm-batal" type="button" class="btn-sekunder spring-btn ripple-target">Batal</button>
+        <button id="btn-confirm-lanjut" type="button" class="btn-bahaya spring-btn ripple-target">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./script.js"></script>
 </body>
 </html>
